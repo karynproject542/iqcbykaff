@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Messages — Quote</title>
+  <style>
+    :root {
+      --bg: #05070c;
+      --grid: rgba(148, 163, 184, 0.05);
+      --phone-frame: #121215;
+      --phone-border: rgba(255, 255, 255, 0.18);
+      --screen: #000000;
+      --grouped-bg: #000000;
+      --cell: #1c1c1e;
+      --cell-alt: #2c2c2e;
+      --sep: rgba(84, 84, 88, 0.65);
+      --blue: #0a84ff;
+      --blue-press: #0066cc;
+      --green: #30d158;
+      --red: #ff453a;
+      --ink: #ffffff;
+      --muted: rgba(235, 235, 245, 0.6);
+    }
+
+    body.light {
+      --bg: #e9edf3;
+      --grid: rgba(15, 23, 42, 0.06);
+      --phone-frame: #d2d6de;
+      --phone-border: rgba(15, 23, 42, 0.14);
+      --screen: #ffffff;
+      --grouped-bg: #f2f2f7;
+      --cell: #ffffff;
+      --cell-alt: #e9e9eb;
+      --sep: rgba(60, 60, 67, 0.22);
+      --blue: #007aff;
+      --blue-press: #005ecb;
+      --green: #34c759;
+      --red: #ff3b30;
+      --ink: #000000;
+      --muted: rgba(60, 60, 67, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+      display: grid;
+      place-items: center;
+      padding: 20px 14px;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    @keyframes scanBar {
+      0%, 100% { transform: translateX(-100%); }
+      50% { transform: translateX(240%); }
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .device-shell {
+      width: 100%;
+      max-width: 404px;
+      background: var(--phone-frame);
+      border: 1.5px solid var(--phone-border);
+      border-radius: 48px;
+      padding: 12px;
+      box-shadow: 0 30px 75px rgba(0, 0, 0, 0.45);
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    @media (max-width: 440px) {
+      body {
+        padding: 0;
+      }
+
+      .device-shell {
+        max-width: 100%;
+        min-height: 100vh;
+        border-radius: 0;
+        border: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+    }
+
+    .device-viewport {
+      position: relative;
+      height: 760px;
+      max-height: 88vh;
+      min-height: 600px;
+      border-radius: 38px;
+      background: var(--screen);
+      overflow: hidden;
+      touch-action: pan-y;
+      transition: background 0.25s ease;
+    }
+
+    @media (max-width: 440px) {
+      .device-viewport {
+        height: 100vh;
+        max-height: none;
+        border-radius: 0;
+      }
+    }
+
+    .device-viewport.loading::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      width: 42%;
+      background: var(--blue);
+      z-index: 40;
+      animation: scanBar 1.05s ease-in-out infinite;
+    }
+
+    .ios-page {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      background: var(--screen);
+      transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.26s ease;
+      will-change: transform;
+    }
+
+    .ios-page.dragging {
+      transition: none !important;
+    }
+
+    .ios-page.chat-page {
+      z-index: 5;
+    }
+
+    .ios-page.settings-page {
+      background: var(--grouped-bg);
+      transform: translateX(100%);
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .device-viewport.settings-open .ios-page.settings-page {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .device-viewport.settings-open .ios-page.chat-page {
+      transform: translateX(-24%);
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .status-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 12px 20px 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+
+    .status-time {
+      justify-self: start;
+    }
+
+    .notch-pill {
+      width: 96px;
+      height: 24px;
+      border-radius: 999px;
+      background: #000000;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .status-indicators {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+    }
+
+    .nav-bar {
+      display: grid;
+      grid-template-columns: 76px 1fr 76px;
+      align-items: center;
+      padding: 6px 14px 10px;
+      border-bottom: 0.5px solid var(--sep);
+      background: color-mix(in srgb, var(--screen) 88%, transparent);
+      backdrop-filter: blur(16px);
+    }
+
+    .ios-page.settings-page .nav-bar {
+      background: color-mix(in srgb, var(--grouped-bg) 90%, transparent);
+    }
+
+    .nav-title {
+      text-align: center;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .nav-sub {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .gesture-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .gesture-hint.right {
+      justify-self: end;
+    }
+
+    .chat-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: grid;
+      align-content: start;
+      gap: 14px;
+    }
+
+    .empty-hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding: 40px 16px;
+      user-select: none;
+    }
+
+    .result-card {
+      display: none;
+      gap: 10px;
+      animation: popIn 0.28s ease both;
+    }
+
+    .result-card img {
+      width: 100%;
+      border-radius: 18px;
+      display: block;
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pill-action,
+    a.pill-action {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.2s ease;
+    }
+
+    .pill-action:active,
+    a.pill-action:active {
+      transform: scale(0.96);
+    }
+
+    .pill-action.save {
+      background: var(--cell-alt);
+      color: var(--ink);
+    }
+
+    .pill-action.clear {
+      background: transparent;
+      color: var(--red);
+    }
+
+    .pill-action.disabled,
+    a.pill-action.disabled {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .feedback-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .composer-bar {
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      border-top: 0.5px solid var(--sep);
+      background: color-mix(in srgb, var(--screen) 90%, transparent);
+      backdrop-filter: blur(16px);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .composer-input {
+      width: 100%;
+      border: 1px solid var(--sep);
+      border-radius: 18px;
+      background: var(--screen);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.95rem;
+      line-height: 1.3;
+      padding: 8px 13px;
+      letter-spacing: -0.01em;
+    }
+
+    .composer-input:focus {
+      outline: none;
+      border-color: var(--blue);
+    }
+
+    .send-btn {
+      appearance: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--blue);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 1rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.18s ease, opacity 0.2s ease;
+    }
+
+    .send-btn:hover:not(:disabled) {
+      background: var(--blue-press);
+    }
+
+    .send-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .settings-scroll {
+      padding: 14px 16px 26px;
+      overflow-y: auto;
+      display: grid;
+      align-content: start;
+      gap: 20px;
+    }
+
+    .ios-section {
+      display: grid;
+      gap: 6px;
+    }
+
+    .ios-section-label {
+      font-size: 0.72rem;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      padding-left: 14px;
+    }
+
+    .ios-list {
+      background: var(--cell);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 0.5px solid var(--sep);
+    }
+
+    .ios-item {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      min-height: 44px;
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .ios-item:last-child {
+      border-bottom: 0;
+    }
+
+    .ios-item-title {
+      font-size: 0.9rem;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .ios-item input[type="text"],
+    .ios-item input[type="number"],
+    .ios-item select {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      background: var(--cell-alt);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 7px 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .ios-item input:focus,
+    .ios-item select:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 45%, transparent);
+    }
+
+    .ios-switch-box {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .ios-switch {
+      appearance: none;
+      width: 48px;
+      height: 28px;
+      border-radius: 999px;
+      background: rgba(120, 120, 128, 0.34);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .ios-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+      transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .ios-switch:checked {
+      background: var(--green);
+    }
+
+    .ios-switch:checked::after {
+      transform: translateX(20px);
+    }
+
+    .ios-row-btn {
+      appearance: none;
+      width: 100%;
+      border: 0;
+      background: var(--cell);
+      color: var(--blue);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 500;
+      padding: 12px 14px;
+      text-align: center;
+      cursor: pointer;
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .ios-row-btn:last-child {
+      border-bottom: 0;
+    }
+
+    .ios-row-btn.danger {
+      color: var(--red);
+    }
+
+    .ios-row-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .home-bar {
+      width: 120px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--muted);
+      opacity: 0.45;
+      margin: 4px auto 8px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="device-shell">
+    <div id="deviceViewport" class="device-viewport">
+      <!-- Halaman 1: Chat -->
+      <section id="chatPage" class="ios-page chat-page" aria-label="Chat">
+        <div class="status-bar">
+          <span id="sbTime" class="status-time">21.02</span>
+          <span class="notch-pill"></span>
+          <div class="status-indicators">
+            <span id="sbNet">Wi-Fi</span>
+            <span id="sbBat">88%</span>
+          </div>
+        </div>
+
+        <header class="nav-bar">
+          <span></span>
+          <div class="nav-title">
+            Quote
+            <span id="navCarrier" class="nav-sub">INDOSAT</span>
+          </div>
+          <span class="gesture-hint right">‹ Geser</span>
+        </header>
+
+        <main class="chat-body">
+          <div id="emptyHint" class="empty-hint">Geser ke kiri untuk Pengaturan, atau kirim pesan.</div>
+
+          <div id="resultCard" class="result-card">
+            <img id="resultImg" alt="" />
+            <div class="result-actions">
+              <a id="downloadBtn" class="pill-action save disabled" download="quote.png">Unduh</a>
+              <button id="clearResultBtn" class="pill-action clear" type="button" disabled>Hapus Hasil</button>
+            </div>
+          </div>
+
+          <div id="statusText" class="feedback-text"></div>
+        </main>
+
+        <form id="chatForm" class="composer-bar">
+          <input id="messageInput" class="composer-input" type="text" placeholder="iMessage / Pesan..." />
+          <button id="sendBtn" class="send-btn" type="submit" aria-label="Kirim">↑</button>
+        </form>
+      </section>
+
+      <!-- Halaman 2: Pengaturan -->
+      <section id="settingsPage" class="ios-page settings-page" aria-label="Pengaturan">
+        <div class="status-bar">
+          <span id="sbTimeSettings" class="status-time">21.02</span>
+          <span class="notch-pill"></span>
+          <div class="status-indicators">
+            <span id="sbNetSettings">Wi-Fi</span>
+            <span id="sbBatSettings">88%</span>
+          </div>
+        </div>
+
+        <header class="nav-bar">
+          <span class="gesture-hint">Geser ›</span>
+          <div class="nav-title">Pengaturan</div>
+          <span></span>
+        </header>
+
+        <div class="settings-scroll">
+          <div class="ios-section">
+            <div class="ios-section-label">Tampilan</div>
+            <div class="ios-list">
+              <div class="ios-item">
+                <span class="ios-item-title">Mode Terang</span>
+                <div class="ios-switch-box">
+                  <input id="lightModeInput" class="ios-switch" type="checkbox" />
+                </div>
+              </div>
+              <div class="ios-item">
+                <span class="ios-item-title">Gaya Emoji</span>
+                <select id="emojiStyleInput">
+                  <option value="apple" selected>Apple</option>
+                  <option value="google">Google</option>
+                  <option value="facebook">Facebook</option>
+                </select>
+              </div>
+              <div class="ios-item">
+                <span class="ios-item-title">URL Gambar</span>
+                <input id="imageUrlInput" type="text" placeholder="https://..." />
+              </div>
+            </div>
+          </div>
+
+          <div class="ios-section">
+            <div class="ios-section-label">Status Bar</div>
+            <div class="ios-list">
+              <div class="ios-item">
+                <span class="ios-item-title">Jam</span>
+                <input id="timeInput" type="text" value="21.02" />
+              </div>
+              <div class="ios-item">
+                <span class="ios-item-title">Operator</span>
+                <input id="carrierInput" type="text" value="INDOSAT" />
+              </div>
+              <div class="ios-item">
+                <span class="ios-item-title">Baterai (%)</span>
+                <input id="batteryInput" type="number" min="0" max="100" value="88" />
+              </div>
+              <div class="ios-item">
+                <span class="ios-item-title">Sinyal (0–4)</span>
+                <input id="signalInput" type="number" min="0" max="4" value="4" />
+              </div>
+              <div class="ios-item">
+                <span class="ios-item-title">Wi-Fi</span>
+                <div class="ios-switch-box">
+                  <input id="wifiInput" class="ios-switch" type="checkbox" checked />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ios-section">
+            <div class="ios-section-label">Aksi</div>
+            <div class="ios-list">
+              <button id="clearResultSettingsBtn" class="ios-row-btn danger" type="button" disabled>Hapus Hasil Gambar</button>
+              <button id="resetSettingsBtn" class="ios-row-btn" type="button">Reset Pengaturan</button>
+            </div>
+          </div>
+
+          <div class="home-bar"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const deviceViewport = document.getElementById('deviceViewport')
+    const chatPage = document.getElementById('chatPage')
+    const settingsPage = document.getElementById('settingsPage')
+
+    const chatForm = document.getElementById('chatForm')
+    const messageInput = document.getElementById('messageInput')
+    const sendBtn = document.getElementById('sendBtn')
+
+    const lightModeInput = document.getElementById('lightModeInput')
+    const emojiStyleInput = document.getElementById('emojiStyleInput')
+    const imageUrlInput = document.getElementById('imageUrlInput')
+    const timeInput = document.getElementById('timeInput')
+    const carrierInput = document.getElementById('carrierInput')
+    const batteryInput = document.getElementById('batteryInput')
+    const signalInput = document.getElementById('signalInput')
+    const wifiInput = document.getElementById('wifiInput')
+
+    const clearResultBtn = document.getElementById('clearResultBtn')
+    const clearResultSettingsBtn = document.getElementById('clearResultSettingsBtn')
+    const resetSettingsBtn = document.getElementById('resetSettingsBtn')
+    const downloadBtn = document.getElementById('downloadBtn')
+    const statusText = document.getElementById('statusText')
+    const emptyHint = document.getElementById('emptyHint')
+
+    const sbTime = document.getElementById('sbTime')
+    const sbNet = document.getElementById('sbNet')
+    const sbBat = document.getElementById('sbBat')
+    const sbTimeSettings = document.getElementById('sbTimeSettings')
+    const sbNetSettings = document.getElementById('sbNetSettings')
+    const sbBatSettings = document.getElementById('sbBatSettings')
+    const navCarrier = document.getElementById('navCarrier')
+
+    const resultCard = document.getElementById('resultCard')
+    const resultImg = document.getElementById('resultImg')
+
+    let currentUrl = null
+    let isSettingsOpen = false
+
+    function setSettingsOpen(open) {
+      isSettingsOpen = Boolean(open)
+      chatPage.classList.remove('dragging')
+      settingsPage.classList.remove('dragging')
+      chatPage.style.transform = ''
+      chatPage.style.opacity = ''
+      settingsPage.style.transform = ''
+      deviceViewport.classList.toggle('settings-open', isSettingsOpen)
+    }
+
+    // Gestur swipe/drag horizontal (touch + pointer/mouse)
+    let dragMode = null
+    let startX = 0
+    let startY = 0
+    let deltaX = 0
+    let lockedHorizontal = false
+
+    function isInteractiveTarget(target) {
+      return Boolean(target.closest('input, select, textarea, button, a'))
+    }
+
+    function onDragStart(e) {
+      if (isInteractiveTarget(e.target)) return
+      const pt = e.touches ? e.touches[0] : e
+      startX = pt.clientX
+      startY = pt.clientY
+      deltaX = 0
+      lockedHorizontal = false
+      dragMode = isSettingsOpen ? 'close' : 'open'
+    }
+
+    function onDragMove(e) {
+      if (!dragMode) return
+      const pt = e.touches ? e.touches[0] : e
+      const dx = pt.clientX - startX
+      const dy = pt.clientY - startY
+
+      if (!lockedHorizontal) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+          lockedHorizontal = true
+          chatPage.classList.add('dragging')
+          settingsPage.classList.add('dragging')
+        } else {
+          dragMode = null
+          return
+        }
+      }
+
+      if (e.cancelable) e.preventDefault()
+      const width = deviceViewport.clientWidth || 380
+
+      if (dragMode === 'open' && dx < 0) {
+        deltaX = Math.max(-width, dx)
+        const progress = Math.min(1, Math.abs(deltaX) / width)
+        settingsPage.style.transform = `translateX(${(1 - progress) * 100}%)`
+        chatPage.style.transform = `translateX(${-24 * progress}%)`
+        chatPage.style.opacity = String(1 - 0.28 * progress)
+      } else if (dragMode === 'close' && dx > 0) {
+        deltaX = Math.min(width, dx)
+        const progress = Math.min(1, deltaX / width)
+        settingsPage.style.transform = `translateX(${progress * 100}%)`
+        chatPage.style.transform = `translateX(${-24 * (1 - progress)}%)`
+        chatPage.style.opacity = String(0.72 + 0.28 * progress)
+      }
+    }
+
+    function onDragEnd() {
+      if (!dragMode) return
+      const width = deviceViewport.clientWidth || 380
+      const threshold = width * 0.26
+
+      if (lockedHorizontal) {
+        if (dragMode === 'open' && Math.abs(deltaX) > threshold) {
+          setSettingsOpen(true)
+        } else if (dragMode === 'close' && deltaX > threshold) {
+          setSettingsOpen(false)
+        } else {
+          setSettingsOpen(isSettingsOpen)
+        }
+      }
+
+      dragMode = null
+      lockedHorizontal = false
+      deltaX = 0
+    }
+
+    deviceViewport.addEventListener('touchstart', onDragStart, { passive: true })
+    deviceViewport.addEventListener('touchmove', onDragMove, { passive: false })
+    deviceViewport.addEventListener('touchend', onDragEnd)
+
+    deviceViewport.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return
+      onDragStart(e)
+    })
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragMode || e.pointerType === 'touch') return
+      onDragMove(e)
+    })
+
+    window.addEventListener('pointerup', (e) => {
+      if (!dragMode || e.pointerType === 'touch') return
+      onDragEnd()
+    })
+
+    function updateClearButtonsState(hasResult) {
+      clearResultBtn.disabled = !hasResult
+      clearResultSettingsBtn.disabled = !hasResult
+      emptyHint.style.display = hasResult ? 'none' : 'block'
+    }
+
+    function clearResultImage() {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl)
+        currentUrl = null
+      }
+      resultImg.removeAttribute('src')
+      resultCard.style.display = 'none'
+      downloadBtn.removeAttribute('href')
+      downloadBtn.classList.add('disabled')
+      updateClearButtonsState(false)
+    }
+
+    lightModeInput.addEventListener('change', () => {
+      document.body.classList.toggle('light', lightModeInput.checked)
+    })
+
+    function syncStatusBar() {
+      const time = timeInput.value.trim() || '21.02'
+      const carrier = carrierInput.value.trim() || 'INDOSAT'
+      const bat = Math.min(100, Math.max(0, Number(batteryInput.value) || 0))
+      const sig = Math.min(4, Math.max(0, Number(signalInput.value) || 0))
+      const net = wifiInput.checked ? 'Wi-Fi' : `4G ${sig}/4`
+
+      sbTime.textContent = time
+      sbNet.textContent = net
+      sbBat.textContent = `${bat}%`
+
+      sbTimeSettings.textContent = time
+      sbNetSettings.textContent = net
+      sbBatSettings.textContent = `${bat}%`
+
+      navCarrier.textContent = carrier
+    }
+
+    [
+      lightModeInput,
+      emojiStyleInput,
+      imageUrlInput,
+      timeInput,
+      carrierInput,
+      batteryInput,
+      signalInput,
+      wifiInput
+    ].forEach((el) => {
+      el.addEventListener('input', syncStatusBar)
+      el.addEventListener('change', syncStatusBar)
+    })
+
+    function handleClearResult() {
+      clearResultImage()
+      statusText.textContent = 'Hasil gambar dihapus.'
+    }
+
+    clearResultBtn.addEventListener('click', handleClearResult)
+    clearResultSettingsBtn.addEventListener('click', handleClearResult)
+
+    resetSettingsBtn.addEventListener('click', () => {
+      const isLight = lightModeInput.checked
+      emojiStyleInput.value = 'apple'
+      imageUrlInput.value = ''
+      timeInput.value = '21.02'
+      carrierInput.value = 'INDOSAT'
+      batteryInput.value = '88'
+      signalInput.value = '4'
+      wifiInput.checked = true
+      lightModeInput.checked = isLight
+      document.body.classList.toggle('light', isLight)
+      syncStatusBar()
+      statusText.textContent = 'Pengaturan dikembalikan ke bawaan.'
+    })
+
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault()
+
+      const payload = {
+        message: messageInput.value.trim(),
+        imageUrl: imageUrlInput.value.trim(),
+        timestamp: timeInput.value.trim() || '21.02',
+        time: timeInput.value.trim() || '21.02',
+        status: {
+          carrierName: carrierInput.value.trim() || 'INDOSAT',
+          batteryPercentage: Math.min(100, Math.max(0, Number(batteryInput.value) || 88)),
+          signalStrength: Math.min(4, Math.max(0, Number(signalInput.value) || 4)),
+          wifi: wifiInput.checked
+        },
+        emojiStyle: emojiStyleInput.value
+      }
+
+      if (!payload.message && !payload.imageUrl) {
+        statusText.textContent = 'Ketik pesan atau atur URL gambar di Pengaturan.'
+        return
+      }
+
+      sendBtn.disabled = true
+      deviceViewport.classList.add('loading')
+      statusText.textContent = 'Mengirim...'
+
+      try {
+        const res = await fetch('/api/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}))
+          throw new Error(errData.error || `HTTP ${res.status}`)
+        }
+
+        const blob = await res.blob()
+        clearResultImage()
+        currentUrl = URL.createObjectURL(blob)
+
+        resultImg.src = currentUrl
+        resultCard.style.display = 'grid'
+
+        downloadBtn.href = currentUrl
+        downloadBtn.classList.remove('disabled')
+        updateClearButtonsState(true)
+
+        statusText.textContent = 'Selesai.'
+      } catch (err) {
+        statusText.textContent = `Gagal: ${err.message}`
+      } finally {
+        sendBtn.disabled = false
+        deviceViewport.classList.remove('loading')
+      }
+    })
+
+    syncStatusBar()
+  </script>
+</body>
+</html>
